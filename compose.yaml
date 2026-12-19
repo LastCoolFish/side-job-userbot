@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-SideJob}
+      POSTGRES_USER: ${POSTGRES_USER:-sidejob}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - side_job_network
+
+  userbot:
+    build: .
+    init: true
+    restart: unless-stopped
+    environment:
+      TG_API_ID: ${TG_API_ID:-}
+      TG_API_HASH: ${TG_API_HASH:-}
+      TG_SOURCE_CHATS: ${TG_SOURCE_CHATS:-}
+      TG_SOURCE_REFRESH_SECONDS: ${TG_SOURCE_REFRESH_SECONDS:-5}
+      TG_SESSION_PATH: /data/telegram
+      POSTGRES_HOST: ${POSTGRES_HOST:-}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-}
+      POSTGRES_USER: ${POSTGRES_USER:-}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    volumes:
+      - telegram_session:/data
+    networks:
+      - side_job_network
+
+networks:
+  side_job_network:
+    name: side_job_network
+    external: true
+
+volumes:
+  telegram_session:
+  postgres_data:

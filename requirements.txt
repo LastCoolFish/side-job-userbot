@@ -1,0 +1,3 @@
+asyncpg==0.31.0
+SQLAlchemy[asyncio]==2.0.54
+Telethon==1.46.0
