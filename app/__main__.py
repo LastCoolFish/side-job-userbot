@@ -2,7 +2,6 @@ import argparse
 import asyncio
 import logging
 import os
-from contextlib import suppress
 
 from telethon import TelegramClient, events
 
@@ -10,7 +9,7 @@ from .db.engine import open_database
 from .handlers.messages import create_delete_handler, create_edit_handler, create_message_handler
 from .repositories.MessageRepository import MessageRepository
 from .repositories.SourceRepository import SourceRepository
-from .services.sources import ActiveSources
+from .services.sources import ActiveSources, poll_dialogs
 
 
 logger = logging.getLogger(__name__)
@@ -59,16 +58,19 @@ async def collect_messages(client: TelegramClient) -> None:
         ]
         for handler, builder in handlers:
             client.add_event_handler(handler, builder)
-        refresh_task = asyncio.create_task(sources.poll(refresh_interval))
+        tasks = [
+            asyncio.create_task(sources.poll(refresh_interval)),
+            asyncio.create_task(poll_dialogs(client, source_repository)),
+        ]
         try:
             logger.info("Listening for new messages in %d chats", len(sources.chat_ids))
             await client.run_until_disconnected()
         finally:
             for handler, _ in handlers:
                 client.remove_event_handler(handler)
-            refresh_task.cancel()
-            with suppress(asyncio.CancelledError):
-                await refresh_task
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def run(login: bool) -> None:
